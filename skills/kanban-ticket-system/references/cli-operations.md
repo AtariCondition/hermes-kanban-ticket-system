@@ -147,6 +147,19 @@ demotes/re-gates dependent children (`invalidate_descendants_for_parent_reopen`)
 - Cards created from a gateway chat (`/kanban create` on Telegram/Discord/…) or from a
   Desktop/Webapp chat (via the `kanban_*` tools) are auto-subscribed and wake that same chat on a
   terminal event — a synthetic `[kanban] Task …` turn injected into the session.
+- **Chat-render hazard — prefer `--delivery-mode notify` on chat destinations.** The injected
+  wake turn can race the UI when it lands right after an assistant reply commits: the reply
+  vanishes from the window at turn end and a reload may not restore it (the row is intact in
+  `state.db`; upstream bug, NousResearch/hermes-agent#168326, same family as #166435). Point
+  subscriptions for chat destinations at notify-only so the completion message still appears but
+  no turn is injected:
+  `hermes kanban --board <slug> notify-subscribe <id> --platform local --chat-id <chat> --delivery-mode notify`
+  (re-running subscribe with a new mode updates the existing sub). To confirm a vanished reply is
+  a render bug, compare the `response ready … response=N chars` line in `gateway.log` with
+  `length(content)` in `state.db` `messages` for the session — equal counts mean the store is
+  fine. To stop a wake sub outright:
+  `hermes kanban --board <slug> notify-unsubscribe <id> --platform local --chat-id <chat>`
+  (the `--board` flag must come before the subcommand, or you get `(no such subscription)`).
 
 ## Monitor-script watcher pattern
 
